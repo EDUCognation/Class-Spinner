@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Classroom Job Spinner</title>
+    <!-- Use Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Smooth spin transition */
+        .spin-transition {
+            transition-property: transform;
+            transition-timing-function: cubic-bezier(0.15, 0.85, 0.25, 1);
+        }
+        /* Hide elements utility */
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body class="bg-slate-100 font-sans min-h-screen">
+
+    <div class="flex flex-col items-center py-10 px-4">
+        
+        <!-- Header & Tabs -->
+        <div class="w-full max-w-3xl bg-white rounded-2xl shadow-sm overflow-hidden mb-8">
+            <div class="p-6 bg-slate-800 text-white text-center">
+                <h1 class="text-3xl font-bold mb-2">Classroom Job Spinner</h1>
+                <p class="text-slate-300 text-sm">Select a job, spin the wheel, and the chosen person will be removed.</p>
+            </div>
+            
+            <div id="tabs-container" class="flex flex-wrap border-b border-gray-200">
+                <!-- Tabs will be injected here by JS -->
+            </div>
+        </div>
+
+        <!-- Main Wheel Area -->
+        <div class="flex-1 flex flex-col items-center justify-center relative w-full max-w-3xl">
+            
+            <!-- Pointer Triangle -->
+            <div class="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-2 z-20">
+                <svg class="w-10 h-12 text-slate-800 drop-shadow-md" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12 24L2 0h20z" />
+                </svg>
+            </div>
+
+            <!-- The Wheel Container -->
+            <div class="relative w-[300px] h-[300px] sm:w-[450px] sm:h-[450px] rounded-full border-[10px] border-slate-800 shadow-2xl overflow-hidden bg-gray-200">
+                
+                <!-- The Spinning Element -->
+                <div id="wheel-spinner" class="w-full h-full rounded-full spin-transition" style="transform: rotate(0deg); transition-duration: 0ms;">
+                    <!-- Slices injected here -->
+                </div>
+
+                <!-- Empty State Overlay -->
+                <div id="empty-state" class="absolute inset-0 bg-white/80 flex items-center justify-center text-center p-6 z-10 flex-col hidden">
+                    <svg class="w-12 h-12 text-yellow-500 mb-2" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+                    <h3 class="font-bold text-gray-800 text-lg">Everyone has gone!</h3>
+                    <p class="text-sm text-gray-600 mt-1">Please reset the list to start over.</p>
+                </div>
+                
+                <!-- Center Pin -->
+                <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-8 h-8 sm:w-12 sm:h-12 bg-slate-800 rounded-full border-4 border-white shadow-inner z-10"></div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="mt-12 flex flex-col sm:flex-row gap-4 items-center w-full justify-center">
+                <button id="spin-btn" onclick="handleSpin()" class="px-12 py-4 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 text-white rounded-full font-bold text-xl shadow-lg transform transition active:scale-95 disabled:scale-100 disabled:cursor-not-allowed">
+                    SPIN WHEEL
+                </button>
+            </div>
+
+            <!-- Reset Button -->
+            <button id="reset-btn" onclick="showResetModal(1)" class="mt-8 flex items-center gap-2 px-4 py-2 text-sm text-red-600 hover:bg-red-50 rounded-lg transition-colors font-semibold">
+                <svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+                <span id="reset-btn-text">Reset Data</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Modals Overlay (Hidden by default) -->
+    <div id="modal-overlay" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        
+        <!-- Winner Modal -->
+        <div id="winner-modal" class="bg-white rounded-3xl p-8 max-w-md w-full text-center shadow-2xl transform transition-transform scale-95 opacity-0 hidden">
+            <svg class="w-16 h-16 text-yellow-500 mx-auto mb-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+            <h2 id="winner-name" class="text-3xl font-black text-gray-900 mb-2">Winner Name</h2>
+            <p id="winner-job" class="text-gray-500 mb-8 font-medium">was chosen for Job Title!</p>
+            <button onclick="acceptWinner()" class="w-full py-4 bg-green-500 hover:bg-green-600 text-white rounded-xl font-bold text-lg shadow-md transition-colors">
+                Acknowledge & Remove Name
+            </button>
+        </div>
+
+        <!-- Reset Step 1 Modal -->
+        <div id="reset-modal-1" class="bg-white rounded-2xl p-6 max-w-sm w-full shadow-2xl hidden">
+            <div class="text-center">
+                <svg class="w-12 h-12 text-orange-500 mx-auto mb-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                <h3 class="text-xl font-bold text-gray-900 mb-2">Reset this Job?</h3>
+                <p class="text-gray-600 mb-6 text-sm">
+                    Are you sure you want to reset the list for <strong id="reset-job-title-1">Job</strong>?
+                </p>
+                <div class="flex gap-3">
+                    <button onclick="closeModals()" class="flex-1 py-3 bg-gray-100 hover:bg-gray-200 text-gray-800 rounded-xl font-semibold">Cancel</button>
+                    <button onclick="showResetModal(2)" class="flex-1 py-3 bg-orange-500 hover:bg-orange-600 text-white rounded-xl font-semibold">Yes, Continue</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Reset Step 2 Modal -->
+        <div id="reset-modal-2" class="bg-white rounded-2xl p-6 max-w-sm w-full shadow-2xl hidden">
+            <div class="text-center">
+                <svg class="w-12 h-12 text-red-600 mx-auto mb-4 animate-pulse" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                <h3 class="text-xl font-bold text-red-600 mb-2">FINAL WARNING</h3>
+                <p class="text-gray-600 mb-6 text-sm">
+                    This will bring all <span id="reset-total-names"></span> names back for <strong id="reset-job-title-2">Job</strong>. This action cannot be undone!
+                </p>
+                <div class="flex flex-col gap-3">
+                    <button onclick="forceResetData()" class="w-full py-3 bg-red-600 hover:bg-red-700 text-white rounded-xl font-bold shadow-md">
+                        FORCE RESET LIST
+                    </button>
+                    <button onclick="closeModals()" class="w-full py-3 text-gray-500 hover:bg-gray-100 rounded-xl font-semibold">
+                        Cancel & Go Back
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Edit Title Modal -->
+        <div id="edit-title-modal" class="bg-white rounded-2xl p-6 max-w-sm w-full shadow-2xl hidden">
+            <h3 class="text-xl font-bold text-gray-900 mb-4">Edit Job Name</h3>
+            <input type="text" id="edit-title-input" class="w-full border border-gray-300 rounded-xl p-3 mb-6 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-lg font-medium" />
+            <div class="flex gap-3">
+                <button onclick="closeModals()" class="flex-1 py-3 bg-gray-100 hover:bg-gray-200 text-gray-800 rounded-xl font-semibold">Cancel</button>
+                <button onclick="saveJobTitle()" class="flex-1 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-semibold">Save Name</button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // --- DATA SETUP ---
+        const INITIAL_NAMES = [
+            "Aiden", "Atharv", "Calvin", "Catalina", "Cyrus", "Dante", "Derick", 
+            "Eason", "Ella", "Esther", "Fleur", "Georgia", "Hanroux", "Harry", 
+            "Irene", "Jacob", "Jasmeh", "Julia", "MacKenzie", "Maiya", "Mia", 
+            "Olivia", "Rida", "Rosie", "Ryan", "Seungjin", "Tania", "Tara", "Mr. Coghlan"
+        ];
+
+        const COLORS = [
+            '#FFB3BA', '#FFDFBA', '#FFFFBA', '#BAFFC9', '#BAE1FF',
+            '#E8BFF5', '#FFC4E1', '#E2F0CB', '#FFDAC1', '#C7CEEA'
+        ];
+
+        // Default state
+        const DEFAULT_JOBS = [
+            { id: 'job1', title: 'Line Leader', names: [...INITIAL_NAMES] },
+            { id: 'job2', title: 'Messenger', names: [...INITIAL_NAMES] },
+            { id: 'job3', title: 'Cleanup Crew', names: [...INITIAL_NAMES] },
+            { id: 'job4', title: 'Board Eraser', names: [...INITIAL_NAMES] }
+        ];
+
+        // App State
+        let jobs = [];
+        let activeTab = 0;
+        let rotation = 0;
+        let isSpinning = false;
+        let winnerIndex = null;
+        let degreesPerSlice = 0;
+
+        // --- INITIALIZATION ---
+        function initApp() {
+            // Try to load from localStorage
+            const savedData = localStorage.getItem('classroomSpinnerData');
+            if (savedData) {
+                try {
+                    jobs = JSON.parse(savedData);
+                } catch (e) {
+                    jobs = JSON.parse(JSON.stringify(DEFAULT_JOBS));
+                }
+            } else {
+                jobs = JSON.parse(JSON.stringify(DEFAULT_JOBS));
+            }
+
+            renderTabs();
+            renderWheel();
+            updateResetButton();
+
+            // Setup input Enter key listener
+            document.getElementById('edit-title-input').addEventListener('keydown', function(e) {
+                if (e.key === 'Enter') saveJobTitle();
+                if (e.key === 'Escape') closeModals();
+            });
+        }
+
+        // --- RENDERING ---
+        function renderTabs() {
+            const container = document.getElementById('tabs-container');
+            let html = '';
+            
+            jobs.forEach((job, idx) => {
+                const isActive = activeTab === idx;
+                const baseClasses = "flex-1 py-4 px-2 text-sm sm:text-base font-semibold text-center transition-colors flex items-center justify-center gap-2";
+                const activeClasses = isActive ? "border-b-4 border-blue-600 text-blue-700 bg-blue-50/50" : "text-gray-500 hover:text-gray-800 hover:bg-gray-50";
+                
+                let editBtnHtml = '';
+                if (isActive) {
+                    editBtnHtml = `
+                        <span onclick="openEditModal(event, ${idx})" class="p-1.5 rounded-md hover:bg-blue-100 text-blue-600 transition-colors cursor-pointer" title="Edit Job Name">
+                            <svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
+                        </span>
+                    `;
+                }
+
+                html += `
+                    <button onclick="setActiveTab(${idx})" class="${baseClasses} ${activeClasses}" ${isSpinning ? 'disabled' : ''}>
+                        <span>${job.title} (${job.names.length})</span>
+                        ${editBtnHtml}
+                    </button>
+                `;
+            });
+            
+            container.innerHTML = html;
+        }
+
+        function renderWheel() {
+            const spinner = document.getElementById('wheel-spinner');
+            const emptyState = document.getElementById('empty-state');
+            const spinBtn = document.getElementById('spin-btn');
+            
+            const activeNames = jobs[activeTab].names;
+            degreesPerSlice = activeNames.length > 0 ? 360 / activeNames.length : 0;
+
+            // Handle Empty State
+            if (activeNames.length === 0) {
+                spinner.style.background = '#e5e7eb';
+                spinner.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                spinBtn.disabled = true;
+                spinBtn.innerText = 'SPIN WHEEL';
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            spinBtn.disabled = isSpinning;
+            spinBtn.innerText = isSpinning ? 'Spinning...' : 'SPIN WHEEL';
+
+            // Set Conic Gradient Background
+            let stops = [];
+            for (let i = 0; i < activeNames.length; i++) {
+                const color = COLORS[i % COLORS.length];
+                stops.push(`${color} ${i * degreesPerSlice}deg ${(i + 1) * degreesPerSlice}deg`);
+            }
+            spinner.style.background = `conic-gradient(${stops.join(', ')})`;
+
+            // Render Names inside slices (centered)
+            let slicesHtml = '';
+            activeNames.forEach((name, i) => {
+                const rotationAngle = (i * degreesPerSlice) + (degreesPerSlice / 2);
+                slicesHtml += `
+                    <div class="absolute top-1/2 left-1/2 flex items-center justify-center pl-4"
+                         style="width: 50%; transform: translateY(-50%) rotate(${rotationAngle}deg); transform-origin: left center;">
+                        <span class="text-xs sm:text-base font-bold text-slate-800 truncate" style="max-width: 90%;">${name}</span>
+                    </div>
+                `;
+            });
+            spinner.innerHTML = slicesHtml;
+        }
+
+        function updateResetButton() {
+            document.getElementById('reset-btn-text').innerText = `Reset Data for "${jobs[activeTab].title}"`;
+        }
+
+        function applyRotation() {
+            const spinner = document.getElementById('wheel-spinner');
+            spinner.style.transitionDuration = isSpinning ? '5000ms' : '0ms';
+            spinner.style.transform = `rotate(${rotation}deg)`;
+        }
+
+        // --- ACTIONS ---
+        function setActiveTab(idx) {
+            if (isSpinning) return;
+            activeTab = idx;
+            rotation = 0;
+            applyRotation();
+            renderTabs();
+            renderWheel();
+            updateResetButton();
+        }
+
+        function handleSpin() {
+            const activeNames = jobs[activeTab].names;
+            if (isSpinning || activeNames.length === 0) return;
+            
+            isSpinning = true;
+            renderTabs(); // Disable tabs
+            renderWheel(); // Update button text
+
+            // Calculate winner
+            const randomIdx = Math.floor(Math.random() * activeNames.length);
+            const sliceCenter = (randomIdx * degreesPerSlice) + (degreesPerSlice / 2);
+            
+            const baseTarget = 270 - sliceCenter;
+            const currentSpins = Math.floor(rotation / 360);
+            const newTargetRotation = baseTarget + (currentSpins + 6) * 360; 
+
+            rotation = newTargetRotation;
+            winnerIndex = randomIdx;
+            applyRotation();
+
+            // Wait for animation to finish
+            setTimeout(() => {
+                isSpinning = false;
+                renderTabs();
+                renderWheel();
+                showWinnerModal();
+            }, 5000);
+        }
+
+        function acceptWinner() {
+            if (winnerIndex === null) return;
+            
+            // Remove the winner
+            jobs[activeTab].names.splice(winnerIndex, 1);
+            winnerIndex = null;
+            
+            saveData();
+            closeModals();
+            renderTabs();
+            renderWheel();
+        }
+
+        function forceResetData() {
+            jobs[activeTab].names = [...INITIAL_NAMES];
+            saveData();
+            closeModals();
+            renderTabs();
+            renderWheel();
+        }
+
+        function saveJobTitle() {
+            const input = document.getElementById('edit-title-input');
+            const newTitle = input.value.trim();
+            
+            if (newTitle) {
+                jobs[activeTab].title = newTitle;
+                saveData();
+            }
+            
+            closeModals();
+            renderTabs();
+            updateResetButton();
+        }
+
+        function saveData() {
+            localStorage.setItem('classroomSpinnerData', JSON.stringify(jobs));
+        }
+
+        // --- MODAL CONTROLS ---
+        function openEditModal(event, idx) {
+            event.stopPropagation(); // prevent tab switching
+            const input = document.getElementById('edit-title-input');
+            input.value = jobs[idx].title;
+            
+            showOverlay('edit-title-modal');
+            setTimeout(() => input.focus(), 50); // Focus input after showing
+        }
+
+        function showWinnerModal() {
+            const name = jobs[activeTab].names[winnerIndex];
+            const jobTitle = jobs[activeTab].title;
+            
+            document.getElementById('winner-name').innerText = name;
+            document.getElementById('winner-job').innerText = `was chosen for ${jobTitle}!`;
+            
+            showOverlay('winner-modal');
+            
+            // Trigger zoom animation
+            const modalEl = document.getElementById('winner-modal');
+            requestAnimationFrame(() => {
+                modalEl.classList.remove('scale-95', 'opacity-0');
+                modalEl.classList.add('scale-100', 'opacity-100');
+            });
+        }
+
+        function showResetModal(step) {
+            if (isSpinning) return;
+            
+            document.getElementById('reset-job-title-1').innerText = jobs[activeTab].title;
+            document.getElementById('reset-job-title-2').innerText = jobs[activeTab].title;
+            document.getElementById('reset-total-names').innerText = INITIAL_NAMES.length;
+
+            hideAllModals();
+            showOverlay(`reset-modal-${step}`);
+        }
+
+        function showOverlay(modalId) {
+            document.getElementById('modal-overlay').classList.remove('hidden');
+            document.getElementById(modalId).classList.remove('hidden');
+        }
+
+        function hideAllModals() {
+            document.getElementById('winner-modal').classList.add('hidden', 'scale-95', 'opacity-0');
+            document.getElementById('winner-modal').classList.remove('scale-100', 'opacity-100');
+            document.getElementById('reset-modal-1').classList.add('hidden');
+            document.getElementById('reset-modal-2').classList.add('hidden');
+            document.getElementById('edit-title-modal').classList.add('hidden');
+        }
+
+        function closeModals() {
+            document.getElementById('modal-overlay').classList.add('hidden');
+            hideAllModals();
+        }
+
+        // Start the app!
+        initApp();
+    </script>
+</body>
+</html>
